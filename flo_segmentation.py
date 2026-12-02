@@ -223,8 +223,9 @@ radar_chart(norm_hc, "HC Segment Profilleri", "outputs/05_hc_radar.png", feature
 # KARŞILAŞTIRMA & ÇIKTI
 # =====================================================
 
-km_sil = silhouette_score(X_scaled, df["kmeans_cluster"] - 1, sample_size=5000, random_state=42)
-hc_sil = silhouette_score(X_sample, hc_sample_labels, sample_size=min(2000, len(X_sample)), random_state=42)
+# Karsilastirma adil olsun diye iki yontemin silhouette skoru ayni orneklemde hesaplanir.
+km_sil = silhouette_score(X_sample, df.loc[sample_idx, "kmeans_cluster"] - 1)
+hc_sil = silhouette_score(X_sample, hc_sample_labels)
 
 print(f"K-Means silhouette  : {km_sil:.4f}")
 print(f"HC silhouette       : {hc_sil:.4f}")
