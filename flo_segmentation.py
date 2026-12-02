@@ -8,7 +8,9 @@ from sklearn.cluster import KMeans, AgglomerativeClustering
 from sklearn.metrics import silhouette_score
 from scipy.cluster.hierarchy import dendrogram, linkage
 import warnings
+from pathlib import Path
 warnings.filterwarnings("ignore")
+Path("outputs").mkdir(parents=True, exist_ok=True)
 
 
 # --- veri okuma & temizlik ---
@@ -33,10 +35,21 @@ df["recency"]    = (analysis_date - df["last_order_date"]).dt.days
 df["tenure"]     = (analysis_date - df["first_order_date"]).dt.days
 df["frequency"]  = df["order_num_total_ever_online"] + df["order_num_total_ever_offline"]
 df["monetary"]   = df["customer_value_total_ever_online"] + df["customer_value_total_ever_offline"]
-df["omni_ratio"] = df["order_num_total_ever_online"] / df["frequency"]
+df["omni_ratio"] = np.divide(
+    df["order_num_total_ever_online"].to_numpy(dtype=float),
+    df["frequency"].to_numpy(dtype=float),
+    out=np.zeros(len(df), dtype=float),
+    where=df["frequency"].to_numpy(dtype=float) != 0,
+)
 
 features = ["recency", "frequency", "monetary", "tenure", "omni_ratio"]
 X = df[features].copy()
+if X.isna().any().any():
+    raise ValueError("Kumeleme ozelliklerinde eksik deger var; tarih ve satis alanlarini kontrol edin.")
+if not np.isfinite(X.to_numpy(dtype=float)).all():
+    raise ValueError("Kumeleme ozelliklerinde sonsuz veya sayisal olmayan deger var.")
+if (X[["frequency", "monetary", "tenure", "recency"]] < 0).any().any():
+    raise ValueError("Frekans, harcama, tenure ve recency negatif olamaz.")
 
 
 # --- standartlaştırma ---
@@ -160,7 +173,8 @@ plt.close()
 
 # 20k satırda dendrogram çok ağır, 2000 örnekle bakıyorum
 np.random.seed(42)
-sample_idx = np.random.choice(len(X_scaled), size=2000, replace=False)
+sample_size = min(2000, len(X_scaled))
+sample_idx = np.random.choice(len(X_scaled), size=sample_size, replace=False)
 X_sample   = X_scaled[sample_idx]
 
 lm = linkage(X_sample, method="ward")
@@ -170,7 +184,7 @@ dendrogram(lm, ax=ax, truncate_mode="lastp", p=30,
            leaf_rotation=90, leaf_font_size=9, show_contracted=True,
            color_threshold=lm[-5, 2])
 ax.axhline(y=lm[-5, 2], color="red", linestyle="--", label="Kesim noktası")
-ax.set_title("Ward Dendrogram (n=2000)")
+ax.set_title(f"Ward Dendrogram (sample n={sample_size})")
 ax.set_xlabel("Küme")
 ax.set_ylabel("Mesafe")
 ax.legend()
@@ -178,13 +192,17 @@ plt.tight_layout()
 plt.savefig("outputs/04_dendrogram.png", dpi=150, bbox_inches="tight")
 plt.close()
 
-# dendrogram'da da 6 civarı belirginleşiyor
+# Tam 20k veri uzerinde hiyerarsik kumeleme O(n^2) bellek/zaman gerektirir.
+# Bu nedenle dendrogram ile ayni sabit orneklem uzerinde fit edilir.
 hc_model = AgglomerativeClustering(n_clusters=6, linkage="ward")
-df["hc_cluster"] = hc_model.fit_predict(X_scaled) + 1
+hc_sample_labels = hc_model.fit_predict(X_sample) + 1
+df["hc_cluster"] = np.nan
+df.loc[sample_idx, "hc_cluster"] = hc_sample_labels
 
-hc_mean = df.groupby("hc_cluster")[features].mean().round(2)
+hc_mean = df.loc[sample_idx].groupby("hc_cluster")[features].mean().round(2)
+print("Hierarchical clustering sample profiles:")
 print(hc_mean)
-print(df["hc_cluster"].value_counts().sort_index())
+print(df.loc[sample_idx, "hc_cluster"].value_counts().sort_index())
 
 hc_score = (
     hc_mean["monetary"]  / hc_mean["monetary"].max()  * 0.5 +
@@ -205,8 +223,9 @@ radar_chart(norm_hc, "HC Segment Profilleri", "outputs/05_hc_radar.png", feature
 # KARŞILAŞTIRMA & ÇIKTI
 # =====================================================
 
-km_sil = silhouette_score(X_scaled, df["kmeans_cluster"] - 1, sample_size=5000, random_state=42)
-hc_sil = silhouette_score(X_scaled, df["hc_cluster"] - 1,    sample_size=5000, random_state=42)
+# Karsilastirma adil olsun diye iki yontemin silhouette skoru ayni orneklemde hesaplanir.
+km_sil = silhouette_score(X_sample, df.loc[sample_idx, "kmeans_cluster"] - 1)
+hc_sil = silhouette_score(X_sample, hc_sample_labels)
 
 print(f"K-Means silhouette  : {km_sil:.4f}")
 print(f"HC silhouette       : {hc_sil:.4f}")
