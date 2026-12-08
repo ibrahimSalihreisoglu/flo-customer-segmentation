@@ -1,62 +1,62 @@
-# FLO Müşteri Segmentasyonu
+# FLO Customer Segmentation
 
-FLO'nun OmniChannel müşteri verisini kullanarak K-Means ve Hierarchical Clustering ile müşteri segmentasyonu yaptım. Amaç, farklı davranış profillerine sahip müşteri gruplarını ortaya çıkarmak ve her segment için pazarlama stratejisi önerisinde bulunmak.
+This project segments FLO's omnichannel customers using K-Means and hierarchical clustering. The objective is to identify groups with distinct purchasing behaviors and suggest marketing strategies for each segment.
 
-## Veri Seti
+## Dataset
 
-`flo_data_20k.csv` — 19.945 müşteri, 12 değişken. 2020-2021 yıllarında hem online hem offline alışveriş yapmış (OmniChannel) müşterilerin geçmiş alışveriş davranışları.
+`flo_data_20k.csv` contains 19,945 customers and 12 variables. It represents the historical purchasing behavior of customers who shopped both online and offline (omnichannel) during 2020–2021.
 
-## Yaklaşım
+## Approach
 
-Ham veride recency, frequency, monetary, tenure ve omni_ratio değişkenlerini türettim. Bunları StandardScaler ile ölçeklendirdikten sonra iki farklı yöntemle kümeleme yaptım.
+The following features were derived from the raw data: recency, frequency, monetary value, tenure, and `omni_ratio`. These features were standardized using `StandardScaler` before applying two clustering methods.
 
-**K-Means:** Elbow ve Silhouette grafiklerine bakarak k=6 seçtim. Her kümenin centroid değerlerini inceleyerek segmentleri isimlendirdim.
+**K-Means:** The number of clusters was set to `k=6` based on the Elbow and Silhouette plots. The resulting clusters were named by examining their centroid profiles.
 
-**Hierarchical Clustering:** Ward yöntemi ile dendrogram ve AgglomerativeClustering aynı sabit örneklem (en fazla 2.000 müşteri) üzerinde çalıştırılır. 20k satırın tamamında hiyerarşik kümeleme O(n²) bellek/zaman maliyeti nedeniyle uygulanmaz.
+**Hierarchical Clustering:** The Ward linkage method is used for the dendrogram and `AgglomerativeClustering`, both on the same fixed sample of up to 2,000 customers. Hierarchical clustering is not run on all 20,000 rows because its O(n²) time and memory requirements make that impractical.
 
-Silhouette skorları K-Means ve Hierarchical yöntemleri için aynı örneklem üzerinde hesaplanır. Sonuçlar kod çalıştırıldığında yeniden üretilir; farklı örneklem veya ölçekleme kullanılarak elde edilen skorlarla doğrudan kıyaslanmamalıdır.
+Silhouette scores for K-Means and hierarchical clustering are calculated on the same sample. The results are regenerated when the code is run and should not be directly compared with scores produced using a different sample or scaling procedure.
 
-## Segmentler
+## Customer Segments
 
-| Segment | Müşteri Sayısı | Ortalama Harcama |
-|---|---|---|
-| Şampiyonlar | 9 | ~25.000 ₺ |
-| Sadık Müşteriler | 762 | ~3.000 ₺ |
-| Potansiyel Sadık | 5.309 | ~886 ₺ |
-| Risk Altındaki | 6.987 | ~534 ₺ |
-| Uyku Modundaki | 1.967 | ~807 ₺ |
-| Yeni Müşteriler | 4.911 | ~490 ₺ |
+| Segment | Customer Count | Average Spending |
+|---|---:|---:|
+| Champions | 9 | ~₺25,000 |
+| Loyal Customers | 762 | ~₺3,000 |
+| Potentially Loyal | 5,309 | ~₺886 |
+| At Risk | 6,987 | ~₺534 |
+| Hibernating | 1,967 | ~₺807 |
+| New Customers | 4,911 | ~₺490 |
 
-## Kurulum
+## Installation
 
 ```bash
 pip install pandas numpy matplotlib scikit-learn scipy
 python flo_segmentation.py
 ```
 
-`outputs/` klasörü script tarafından otomatik oluşturulur.
+The `outputs/` directory is created automatically by the script.
 
-## Çıktılar
+## Generated Outputs
 
 ```
 outputs/
-├── 01_kmeans_optimal_k.png       # Elbow + Silhouette grafikleri
-├── 02_kmeans_radar.png           # K-Means segment profil radari
-├── 03_kmeans_bars.png            # Segment büyüklük ve harcama karşılaştırması
+├── 01_kmeans_optimal_k.png       # Elbow and Silhouette plots
+├── 02_kmeans_radar.png           # K-Means segment profiles
+├── 03_kmeans_bars.png            # Segment size and spending comparison
 ├── 04_dendrogram.png             # Ward dendrogram
-├── 05_hc_radar.png               # HC segment profil radari
-├── flo_customer_segments.csv     # Müşteri bazlı segment etiketleri
-└── kmeans_segment_summary.csv    # Segment bazlı istatistikler
+├── 05_hc_radar.png               # Hierarchical-clustering segment profiles
+├── flo_customer_segments.csv     # Customer-level segment labels
+└── kmeans_segment_summary.csv    # Segment-level statistics
 ```
 
-## Veri ve hesaplama notları
+## Data and Calculation Notes
 
-- `omni_ratio`, toplam sipariş sayısı sıfır olduğunda sıfıra ayarlanır; sıfıra bölme oluşmaz.
-- Hierarchical clustering yalnızca 2.000 müşteriye kadar olan sabit örneklemde fit edilir. CSV çıktısındaki `hc_label` bu örneklem dışındaki müşteriler için boş kalır.
-- Silhouette karşılaştırması iki yöntem için aynı örneklemde yapılır.
+- `omni_ratio` is set to zero when the total number of orders is zero, preventing division by zero.
+- Hierarchical clustering is fitted only on the fixed sample of up to 2,000 customers. In the CSV output, `hc_label` is empty for customers outside this sample.
+- The Silhouette comparison uses the same sample for both clustering methods.
 
-## Notlar
+## Observations
 
-- Şampiyonlar segmenti sadece 9 müşteri — aykırı değer gibi duruyor ama harcama profili gerçekten bu kadar farklı, ayrı tutmak mantıklı
-- Risk Altındaki segment en kalabalık grup (7k+), buradaki müşterileri geri kazanmak için hedefli kampanya düşünülebilir
-- Omni ratio değişkeni online/offline dengesini yakalamak için eklendi, segmentlerde belirgin fark var
+- The Champions segment contains only 9 customers. Although this may look like an outlier group, its spending profile is sufficiently different to justify keeping it separate.
+- The At Risk segment is the largest group (more than 7,000 customers), making it a potential priority for targeted retention campaigns.
+- The `omni_ratio` feature was added to capture the balance between online and offline shopping; it reveals meaningful differences between segments.
