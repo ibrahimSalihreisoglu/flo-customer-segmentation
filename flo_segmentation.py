@@ -8,19 +8,60 @@ from sklearn.cluster import KMeans, AgglomerativeClustering
 from sklearn.metrics import silhouette_score
 from scipy.cluster.hierarchy import dendrogram, linkage
 import warnings
+import os
 from pathlib import Path
+
 warnings.filterwarnings("ignore")
 Path("outputs").mkdir(parents=True, exist_ok=True)
+
+DATA_PATH = Path(os.getenv("FLO_DATA_PATH", "flo_data_20k.csv"))
+REQUIRED_COLUMNS = [
+    "master_id", "first_order_date", "last_order_date",
+    "order_num_total_ever_online", "order_num_total_ever_offline",
+    "customer_value_total_ever_online", "customer_value_total_ever_offline",
+]
+DATE_COLUMNS = [
+    "first_order_date", "last_order_date",
+    "last_order_date_online", "last_order_date_offline",
+]
+NUMERIC_COLUMNS = [
+    "order_num_total_ever_online", "order_num_total_ever_offline",
+    "customer_value_total_ever_online", "customer_value_total_ever_offline",
+]
 
 
 # --- veri okuma & temizlik ---
 
-df = pd.read_csv("flo_data_20k.csv")
+if not DATA_PATH.is_file():
+    raise FileNotFoundError(
+        f"Veri dosyasi bulunamadi: {DATA_PATH}. "
+        "FLO_DATA_PATH ortam degiskeniyle dosya yolunu belirtebilirsiniz."
+    )
 
-date_cols = ["first_order_date", "last_order_date",
-             "last_order_date_online", "last_order_date_offline"]
-for col in date_cols:
-    df[col] = pd.to_datetime(df[col])
+df = pd.read_csv(DATA_PATH)
+missing_columns = sorted(set(REQUIRED_COLUMNS) - set(df.columns))
+if missing_columns:
+    raise ValueError(f"Veri setinde zorunlu kolon(lar) eksik: {missing_columns}")
+if df.empty:
+    raise ValueError("Veri seti bos.")
+if df["master_id"].isna().any():
+    raise ValueError("master_id alaninda eksik deger var.")
+if df["master_id"].duplicated().any():
+    raise ValueError("master_id benzersiz olmali; yinelenen musteri kayitlari bulundu.")
+
+for col in NUMERIC_COLUMNS:
+    df[col] = pd.to_numeric(df[col], errors="coerce")
+    if df[col].isna().any() or not np.isfinite(df[col].to_numpy(dtype=float)).all():
+        raise ValueError(f"{col} sayisal ve sonlu degerlerden olusmali.")
+
+for col in DATE_COLUMNS:
+    if col in df.columns:
+        df[col] = pd.to_datetime(df[col], errors="coerce")
+        if df[col].isna().any():
+            raise ValueError(f"{col} alaninda gecersiz veya eksik tarih var.")
+
+if len(df) < 10:
+    raise ValueError("K-Means ve silhouette analizi icin en az 10 musteri gerekli.")
 
 print(df.shape)
 print(df.isnull().sum())
@@ -64,7 +105,7 @@ X_scaled = scaler.fit_transform(X)
 
 # optimum k: elbow + silhouette
 inertias, sil_scores = [], []
-K_range = range(2, 11)
+K_range = range(2, min(10, len(X_scaled) - 1) + 1)
 
 for k in K_range:
     km = KMeans(n_clusters=k, init="k-means++", n_init=10, random_state=42)
@@ -90,7 +131,7 @@ plt.savefig("outputs/01_kmeans_optimal_k.png", dpi=150, bbox_inches="tight")
 plt.close()
 
 # elbow grafiğine bakınca 6 mantıklı görünüyor
-K = 6
+K = min(6, len(X_scaled) - 1)
 km_model = KMeans(n_clusters=K, init="k-means++", n_init=20, random_state=42)
 df["kmeans_cluster"] = km_model.fit_predict(X_scaled) + 1
 
@@ -137,7 +178,9 @@ def radar_chart(df_norm, title, path, cols):
     plt.savefig(path, dpi=150, bbox_inches="tight")
     plt.close()
 
-norm_c = (centroids[features] - centroids[features].min()) / (centroids[features].max() - centroids[features].min())
+centroid_range = centroids[features].max() - centroids[features].min()
+centroid_range = centroid_range.replace(0, 1)
+norm_c = (centroids[features] - centroids[features].min()) / centroid_range
 norm_c.index = [seg_map[i] for i in norm_c.index]
 norm_c["recency"] = 1 - norm_c["recency"]
 radar_chart(norm_c, "K-Means Segment Profilleri", "outputs/02_kmeans_radar.png", features)
@@ -194,7 +237,7 @@ plt.close()
 
 # Tam 20k veri uzerinde hiyerarsik kumeleme O(n^2) bellek/zaman gerektirir.
 # Bu nedenle dendrogram ile ayni sabit orneklem uzerinde fit edilir.
-hc_model = AgglomerativeClustering(n_clusters=6, linkage="ward")
+hc_model = AgglomerativeClustering(n_clusters=K, linkage="ward")
 hc_sample_labels = hc_model.fit_predict(X_sample) + 1
 df["hc_cluster"] = np.nan
 df.loc[sample_idx, "hc_cluster"] = hc_sample_labels
@@ -213,7 +256,9 @@ sorted_hc = hc_score.sort_values(ascending=False).index.tolist()
 hc_map    = {seg: lbl for seg, lbl in zip(sorted_hc, labels_ordered)}
 df["hc_label"] = df["hc_cluster"].map(hc_map)
 
-norm_hc = (hc_mean - hc_mean.min()) / (hc_mean.max() - hc_mean.min())
+hc_range = hc_mean.max() - hc_mean.min()
+hc_range = hc_range.replace(0, 1)
+norm_hc = (hc_mean - hc_mean.min()) / hc_range
 norm_hc.index = [hc_map[i] for i in norm_hc.index]
 norm_hc["recency"] = 1 - norm_hc["recency"]
 radar_chart(norm_hc, "HC Segment Profilleri", "outputs/05_hc_radar.png", features)
