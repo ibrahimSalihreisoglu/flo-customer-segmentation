@@ -12,9 +12,9 @@ Ham veride recency, frequency, monetary, tenure ve omni_ratio değişkenlerini t
 
 **K-Means:** Elbow ve Silhouette grafiklerine bakarak k=6 seçtim. Her kümenin centroid değerlerini inceleyerek segmentleri isimlendirdim.
 
-**Hierarchical Clustering:** Ward yöntemi ile dendrogram çizdim (20k satır çok ağır olduğu için 2000 örneklemle), orada da 6 küme belirginleşti.
+**Hierarchical Clustering:** Ward yöntemi ile dendrogram ve AgglomerativeClustering aynı sabit örneklem (en fazla 2.000 müşteri) üzerinde çalıştırılır. 20k satırın tamamında hiyerarşik kümeleme O(n²) bellek/zaman maliyeti nedeniyle uygulanmaz.
 
-Sonuçta K-Means daha iyi Silhouette skoru verdi (0.278 vs 0.219), bu yüzden asıl segmentasyon olarak onu kullandım.
+Silhouette skorları K-Means ve Hierarchical yöntemleri için aynı örneklem üzerinde hesaplanır. Sonuçlar kod çalıştırıldığında yeniden üretilir; farklı örneklem veya ölçekleme kullanılarak elde edilen skorlarla doğrudan kıyaslanmamalıdır.
 
 ## Segmentler
 
@@ -34,11 +34,7 @@ pip install pandas numpy matplotlib scikit-learn scipy
 python flo_segmentation.py
 ```
 
-Çalıştırmadan önce `outputs/` klasörünü oluşturun:
-
-```bash
-mkdir outputs
-```
+`outputs/` klasörü script tarafından otomatik oluşturulur.
 
 ## Çıktılar
 
@@ -52,6 +48,12 @@ outputs/
 ├── flo_customer_segments.csv     # Müşteri bazlı segment etiketleri
 └── kmeans_segment_summary.csv    # Segment bazlı istatistikler
 ```
+
+## Veri ve hesaplama notları
+
+- `omni_ratio`, toplam sipariş sayısı sıfır olduğunda sıfıra ayarlanır; sıfıra bölme oluşmaz.
+- Hierarchical clustering yalnızca 2.000 müşteriye kadar olan sabit örneklemde fit edilir. CSV çıktısındaki `hc_label` bu örneklem dışındaki müşteriler için boş kalır.
+- Silhouette karşılaştırması iki yöntem için aynı örneklemde yapılır.
 
 ## Notlar
 

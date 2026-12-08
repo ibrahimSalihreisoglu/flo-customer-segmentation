@@ -1,0 +1,23 @@
+name: FLO segmentation validation
+
+on:
+  push:
+    branches: ["portfolio/flo-segmentation-fixes"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+jobs:
+  smoke-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: python -m pip install --upgrade pip pandas numpy matplotlib scikit-learn scipy
+      - name: Compile
+        run: python -m py_compile flo_segmentation.py test_flo_pipeline.py
+      - name: Run synthetic end-to-end smoke test
+        run: python test_flo_pipeline.py
