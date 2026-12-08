@@ -1,6 +1,6 @@
 # FLO Customer Segmentation
 
-This project segments FLO's omnichannel customers using K-Means and hierarchical clustering. The objective is to identify groups with distinct purchasing behaviors and suggest marketing strategies for each segment.
+An end-to-end customer analytics project that segments FLO's omnichannel shoppers using RFM-style behavioral features, K-Means and hierarchical clustering. The analysis translates recency, frequency, monetary value, tenure and online/offline purchasing mix into actionable customer groups for retention and campaign planning.
 
 ## Dataset
 
@@ -16,7 +16,7 @@ The following features were derived from the raw data: recency, frequency, monet
 
 Silhouette scores for K-Means and hierarchical clustering are calculated on the same sample. The results are regenerated when the code is run and should not be directly compared with scores produced using a different sample or scaling procedure.
 
-## Customer Segments
+## Segment Profiles and Business Interpretation
 
 | Segment | Customer Count | Average Spending |
 |---|---:|---:|
